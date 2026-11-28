@@ -3,34 +3,37 @@
 [![npm](https://img.shields.io/badge/npm-magpie--teleagent--web--auth-blue)](https://www.npmjs.com/package/magpie-teleagent-web-auth)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-把 **TeleAgent（天翼 AI 星辰超级智能体）** 的模型接进 **magpie / OpenCode**。
+Bring **TeleAgent (天翼 AI 星辰超级智能体)** models into **magpie / OpenCode**.
 
-- 登录靠**网页端的浏览器登录态**（`operationToken` cookie），不需要 API Key
-- **不需要装 TeleAgent 桌面端**，也不读它的凭据文件
-- 带积分余额与每日签到
+- Signs in with the **web console's browser session** (`operationToken` cookie) — no API key
+- **No TeleAgent desktop app required**, and it never reads the app's credential files
+- Includes point balance and daily check-in
 
-> English: Unofficial TeleAgent (天翼 AI 星辰超级智能体) provider plugin for
-> magpie / OpenCode. It reuses the **web console's browser session**, so there is
-> no API key and no desktop app involved. See [§ How it works](#how-it-works).
+[中文文档](README.zh-CN.md)
 
 ---
 
 ## How it works
 
-TeleAgent 的**网页端**（<https://agent.teleai.com.cn/teleagent>）登录后，浏览器会在
-`.teleai.com.cn` 域下拿到一个 `operationToken` cookie（646 字符，形如 `<tenant>:<JWT>`）。
+After you sign in to the TeleAgent **web console** (<https://agent.teleai.com.cn/teleagent>),
+the browser receives an `operationToken` cookie on the `.teleai.com.cn` domain
+(646 characters, shaped like `<tenant>:<JWT>`).
 
-实测：这个 cookie **与桌面端 `app-auth/token.json` 解密出来的凭据逐字节相同**
-（SHA-256 一致）。所以网页登录态就是聊天网关认的那个 token——不需要桌面端。
+Measured: this cookie is **byte-for-byte identical** to the credential decrypted from the
+desktop app's `app-auth/token.json` (same SHA-256). So the web session *is* the token the
+chat gateway accepts — the desktop app is unnecessary.
 
-聊天请求走 `https://agent.teleai.com.cn/superCowork/sapi/api/v1/chat/completions`
-（OpenAI 兼容），需要**两步 HMAC 签名**（见 `lib/sign.mjs` 顶部注释）。
-签名要绑定 `installId`，但服务端**只用签名头的自洽性验签**，不比对某个已登记的
-installId——实测随机 UUID 的 installId/deviceId 配真实 token 直接 HTTP 200。
-所以插件自己生成并持久化一对设备指纹即可（`lib/credential.mjs`）。
+Chat requests go to `https://agent.teleai.com.cn/superCowork/sapi/api/v1/chat/completions`
+(OpenAI-compatible) and require a **two-step HMAC signature** (see the header comment of
+`lib/sign.mjs`). The signature binds an `installId`, but the server only verifies the
+**self-consistency** of the signature headers — it does not compare against a registered
+installId. Measured: a random-UUID installId/deviceId paired with a real token returns
+HTTP 200. So the plugin generates and persists its own device identity
+(see `lib/credential.mjs`).
 
-积分/签到是**另一个服务**（`/meter/super-agent/user/portal/*`），鉴权只看 `X-Token`
-一个头：带/不带 `userId`、带/不带 Cookie，四种组合实测都返回 200。
+Points and check-in live on a **different service** (`/meter/super-agent/user/portal/*`),
+whose authorization only looks at a single `X-Token` header: with/without `userId`,
+with/without the Cookie header — all four combinations return code=200.
 
 ## Install
 
@@ -38,7 +41,7 @@ installId——实测随机 UUID 的 installId/deviceId 配真实 token 直接 H
 magpie plugin add magpie-teleagent-web-auth
 ```
 
-也可以直接用 GitHub 源码目录装（magpie 支持 folder spec）：
+Or install straight from a GitHub checkout (magpie accepts folder specs):
 
 ```bash
 git clone https://github.com/Yamamoto689/magpie-teleagent-web-auth.git
@@ -51,79 +54,92 @@ magpie plugin add ./magpie-teleagent-web-auth
 magpie plugin login teleagent
 ```
 
-两个方式：
+Two ways:
 
-| 方式 | 什么时候用 | 怎么做 |
+| Method | When to use | How it works |
 |---|---|---|
-| **浏览器登录** | 有图形界面的机器（Windows / macOS） | 点一下，插件开一个**专用 profile** 的浏览器窗口，在窗口里登录 TeleAgent，插件自己把登录态读回来并关窗 |
-| **粘贴登录态** | 无图形界面（服务器 / 容器） | 在任意电脑的浏览器登录 <https://agent.teleai.com.cn/teleagent>，F12 → 应用 → Cookie → `.teleai.com.cn` → 复制 `operationToken` 的值，粘进来 |
+| **Browser sign-in** | Machines with a GUI (Windows / macOS) | One click opens a **dedicated-profile** browser window. Sign in to TeleAgent there; the plugin reads the session back itself and closes the window. |
+| **Paste the session** | No GUI (servers / containers) | Sign in to <https://agent.teleai.com.cn/teleagent> in any browser, then F12 → Application → Cookie → `.teleai.com.cn` → copy the `operationToken` value and paste it. |
 
-两种方式拿到的 token 完全等价。
+Both methods yield exactly the same token.
 
-> **为什么不直接读浏览器的 cookie 库**：Chromium 系（Edge/Chrome）在 Windows 上把 cookie
-> 值加密成 `v20`（应用绑定加密，密钥绑在浏览器可执行文件上），外部进程解不开；
-> Edge/Chrome 136+ 还拒绝在默认用户数据目录上开调试端口。所以插件走浏览器自己的
-> 通道（专用 profile + CDP `Network.getAllCookies`），拿到的是浏览器自己解密好的明文。
+> **Why not read the browser's cookie database directly**: Chromium-based browsers
+> (Edge/Chrome) encrypt cookie values on Windows into `v20` (app-bound encryption, keyed to
+> the browser executable), which an external process cannot decrypt. Edge/Chrome 136+ also
+> refuse to open a debugging port on the default user data directory. So the plugin goes
+> through the browser's own channel (dedicated profile + CDP `Network.getAllCookies`) and
+> gets back the plaintext the browser itself decrypted.
 
 ## Models
 
-| model id | 名称 | context | 输出上限 | 图片 |
+| model id | Name | context | output limit | images |
 |---|---|---|---|---|
-| `chat-pro` | 智能 | 400000 | 65536 | ✅ |
-| `chat-flagship` | 旗舰 | 400000 | 65536 | ❌ |
-| `chat-flash` | 极速 | 400000 | 65536 | ✅ |
-| `chat-lite` | 轻量 | 100000 | **16384** | ❌ |
-| `chat-nano` | 轻速 | 100000 | **16384** | ❌ |
+| `chat-pro` | 智能 (Smart) | 400000 | 65536 | ✅ |
+| `chat-flagship` | 旗舰 (Flagship) | 400000 | 65536 | ❌ |
+| `chat-flash` | 极速 (Flash) | 400000 | 65536 | ✅ |
+| `chat-lite` | 轻量 (Lite) | 100000 | **16384** | ❌ |
+| `chat-nano` | 轻速 (Nano) | 100000 | **16384** | ❌ |
 
-图片能力是实测结论（同一张图片逐个试），不是上游目录的声明。
+Image support is a measured result (the same image tried against each model), not an
+upstream capability declaration.
 
 ## Tools
 
-`teleagent-web_points`：查积分余额与每日签到状态。**只读**——不消耗积分、不触发领取、
-不发任何模型请求。
+`teleagent-web_points` — reports the point balance and daily check-in status.
+**Read-only**: it spends no points, triggers no claim, and sends no model requests.
 
 ## Account safety (important)
 
-上游有风控，**封的是模型调用通道**（报 `40109 current user is banned`），账号本身还能登录、
-积分还能查。所以账号曾经被封时，不要用「重新登录」去试。
+Upstream has risk control, and it **bans the model-call channel** (reporting
+`40109 current user is banned`). The account itself still signs in, and points are still
+readable. So when an account has been banned, do **not** try to fix it by signing in again.
 
-历史上因为**合成探测**被封过：5 个模型 × 图片逐个试、50–600KB 填充体、10/100/265 个
-合成工具名、每次启动发一次真实请求自检。这些是教科书式自动化探测。
+Accounts have been banned before for **synthetic probing**: 5 models × images tried one by
+one, 50–600KB filler bodies, 10/100/265 synthetic tool names, and one real request as a
+startup self-check. That is textbook automated probing.
 
-因此本插件内置了硬约束，**不要为了性能调大**（见 `lib/guard.mjs`）：
+The plugin therefore ships with hard constraints — **do not raise them for performance**
+(see `lib/guard.mjs`):
 
-| 机制 | 值 |
+| Mechanism | Value |
 |---|---|
-| 并发上限 | 2 |
-| 每分钟上限 | 20 |
-| 连续 3 次 401/403 | 熔断 10 分钟 |
-| 启动自检聊天请求 | **不发** |
+| Concurrency limit | 2 |
+| Requests per minute | 20 |
+| 3 consecutive 401/403 | Circuit break for 10 minutes |
+| Startup self-check chat request | **not sent** |
 
-另外这些**不要做**：批量跑 `magpie provider test teleagent`、循环压测、脚本遍历模型、
-发超大填充体、批量注册合成工具名、用真实账号反复试签名变体。
+Also **do not**: run `magpie provider test teleagent` in bulk, loop pressure tests, script
+your way through the model list, send huge filler bodies, register batches of synthetic
+tool names, or repeatedly try signature variants with a real account.
 
 ## Known limitations
 
-- **登录态约 30 天过期，没有 refresh token**。过期后重新登录一次（网页端登录会刷新它）。
-- 上游改了签名协议会回 `40104 invalid signature`——这是协议变了，不是登录失效。
-- 浏览器登录需要 Edge / Chrome / Chromium 和图形界面；容器里请用粘贴登录态。
+- **The session expires after about 30 days, and there is no refresh token.** Sign in again
+  once it expires (signing in to the web console refreshes it).
+- If upstream changes the signature protocol you get `40104 invalid signature` — that means
+  the protocol changed, not that the session expired.
+- Browser sign-in needs Edge / Chrome / Chromium and a display. In containers, use the
+  paste-the-session method.
 
 ## Self-test
 
 ```bash
-node test.mjs          # 纯逻辑单测（签名、解析、档位、模型目录）
-node test.mjs --live   # 再加一次真实聊天，需要 TELEAGENT_TOKEN 环境变量
+node test.mjs          # pure-logic unit tests (signature, parsing, efforts, model catalog)
+node test.mjs --live   # plus one real chat; needs the TELEAGENT_TOKEN env var
 ```
 
 ## Protocol notes
 
-`lib/sign.mjs` 顶部有完整的两步 HMAC 推导，`lib/credential.mjs` 顶部有登录态与
-积分接口的实测结论。改协议时先看这两处。
+The complete two-step HMAC derivation is in the header of `lib/sign.mjs`; the measured
+findings about the session and the points API are in the header of `lib/credential.mjs`.
+Read those two first when changing the protocol.
 
 ## Disclaimer
 
-这是一个**非官方**插件，通过逆向理解上游的网页端协议来接入，仅供学习与个人使用。
-请遵守上游服务的条款，不要用它做批量抓取、压测或任何违反服务条款的行为。
+This is an **unofficial** plugin. It reaches the upstream service by reverse-engineering
+its web console protocol, and is provided for learning and personal use only. Please
+respect the upstream terms of service — do not use it for bulk scraping, load testing, or
+anything else that violates them.
 
 ## License
 
