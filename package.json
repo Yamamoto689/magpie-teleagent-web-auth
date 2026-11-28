@@ -1,0 +1,45 @@
+{
+  "name": "magpie-teleagent-web-auth",
+  "version": "0.1.0",
+  "description": "TeleAgent (天翼 AI 星辰超级智能体) models in magpie / OpenCode: sign in with the web console's browser session, no API key, no desktop app",
+  "type": "module",
+  "main": "./index.mjs",
+  "exports": {
+    ".": "./index.mjs",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.mjs",
+    "lib",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "magpie",
+    "magpie-plugin",
+    "opencode",
+    "opencode-plugin",
+    "teleagent",
+    "teleai",
+    "super-agent"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Yamamoto689/magpie-teleagent-web-auth.git"
+  },
+  "homepage": "https://github.com/Yamamoto689/magpie-teleagent-web-auth#readme",
+  "bugs": "https://github.com/Yamamoto689/magpie-teleagent-web-auth/issues",
+  "engines": {
+    "node": ">=20"
+  },
+  "magpie": {
+    "name": "TeleAgent 模型",
+    "summary": {
+      "en": "Unofficial TeleAgent (天翼 AI 星辰超级智能体) access for magpie / OpenCode: reuse the web console's browser sign-in, no API key and no desktop app required.",
+      "zh": "非官方接入 TeleAgent（天翼 AI 星辰超级智能体）：复用网页端的浏览器登录态，不需要 API Key，也不需要装桌面端，带积分余额与每日签到。"
+    },
+    "maxConcurrency": 2,
+    "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiMwMDVhY2MiLz48cGF0aCBkPSJNMTQgMThoMzZ2MjJIMzJsLTEwIDEwVjQwSDE0eiIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Ik0yMiAyNGgyMHY0SDIyem0wIDhoMTR2NEgyMnoiIGZpbGw9IiMwMDVhY2MiLz48L3N2Zz4="
+  }
+}

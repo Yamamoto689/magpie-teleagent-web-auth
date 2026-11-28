@@ -1,0 +1,20 @@
+node_modules/
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# 打包产物
+*.tgz
+*.tar.gz
+
+# 本机凭据与设备指纹（绝不入库）
+credential.json
+device.json
+plugin-auth.json
+
+# 编辑器 / 系统
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
