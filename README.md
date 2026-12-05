@@ -79,13 +79,23 @@ Both methods yield exactly the same token.
 | `chat-flash` | 极速 (Flash) | 400000 | 65536 | ✅ |
 | `chat-lite` | 轻量 (Lite) | 100000 | **16384** | ❌ |
 | `chat-nano` | 轻速 (Nano) | 100000 | **16384** | ❌ |
+| `xing4.1-preview` | 星辰 4.1 Preview (frontier) | 1024000 | 128000 | ❌ |
 
-Image support is a measured result (the same image tried against each model), not an
-upstream capability declaration.
+The list is **dynamic**: after sign-in, `provider.models` asks
+`GET /api/v1/model-options` for the models the account can use, and follows
+additions/removals. As of 2026-12 the catalog returns the three `chat-*` preset
+models plus three `category: "frontier"` models — `xing4.1-preview`,
+`qwen4-max` and `kimi-k3.1-pro-a` — and no longer lists `chat-lite` / `chat-nano`.
+The table above is the fallback used before sign-in or when that request fails.
+
+Image support for the five built-in models is a measured result (the same image
+tried against each model), not an upstream capability declaration. For models
+that only exist in the catalog, `capabilities.input.image` is used; if the
+catalog omits it, the model is treated as text-only.
 
 ## Tools
 
-`teleagent-web_points` — reports the point balance and daily check-in status.
+`magpie-teleagent-web_points` — reports the point balance and daily check-in status.
 **Read-only**: it spends no points, triggers no claim, and sends no model requests.
 
 ## Account safety (important)
@@ -112,27 +122,49 @@ Also **do not**: run `magpie provider test teleagent` in bulk, loop pressure tes
 your way through the model list, send huge filler bodies, register batches of synthetic
 tool names, or repeatedly try signature variants with a real account.
 
+## Session refresh
+
+The session lives about 7 days by default (the JWT `exp`). The plugin renews it through
+upstream's `POST /superCowork/sapi/cowork/auth/token-refresh` 24 hours before it is due:
+
+- when magpie stores the account as **oauth**, the `auth.refresh` hook returns the new
+  `access` / `expires`;
+- when it is stored as **api** (or migrated from an older version), the `loader` re-reads
+  the credential before each request, renews when due, and atomically rewrites its own
+  credential file;
+- a new token is accepted only when it is the **same account** and expires **later**;
+  a different account or an earlier expiry is discarded;
+- a failed renewal (including terminal codes `40112`–`40116`) never drops a still-valid
+  session; sign in again only once it has actually expired.
+
 ## Known limitations
 
-- **The session expires after about 30 days, and there is no refresh token.** Sign in again
-  once it expires (signing in to the web console refreshes it).
 - If upstream changes the signature protocol you get `40104 invalid signature` — that means
   the protocol changed, not that the session expired.
+- `40108 invalid token` usually means the wrong token kind was stored (a portal token
+  instead of the chat token); sign in again when prompted. `40109` (banned) and `40110`
+  (disabled) are not sign-outs: the plugin answers `x-magpie-sign-in: kept`.
 - Browser sign-in needs Edge / Chrome / Chromium and a display. In containers, use the
   paste-the-session method.
 
 ## Self-test
 
 ```bash
-node test.mjs          # pure-logic unit tests (signature, parsing, efforts, model catalog)
+node test.mjs          # pure-logic unit tests (signature, parsing, efforts, catalog, refresh, errors)
 node test.mjs --live   # plus one real chat; needs the TELEAGENT_TOKEN env var
 ```
+
+The refresh endpoint, the error-code layers, and the rule "points/bans never mark the
+account signed out" partly come from
+[`goodtome/magpie-teleagent-login`](https://github.com/goodtome/magpie-teleagent-login)
+(MIT), rewritten to fit this plugin's dynamic catalog and credential store.
 
 ## Protocol notes
 
 The complete two-step HMAC derivation is in the header of `lib/sign.mjs`; the measured
-findings about the session and the points API are in the header of `lib/credential.mjs`.
-Read those two first when changing the protocol.
+findings about the session and the points API are in the header of `lib/credential.mjs`;
+the refresh endpoint and terminal codes are in `lib/refresh.mjs`. Read those three first
+when changing the protocol.
 
 ## Disclaimer
 

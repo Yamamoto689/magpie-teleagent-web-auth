@@ -72,12 +72,20 @@ magpie plugin login teleagent
 | `chat-flash` | 极速 | 400000 | 65536 | ✅ |
 | `chat-lite` | 轻量 | 100000 | **16384** | ❌ |
 | `chat-nano` | 轻速 | 100000 | **16384** | ❌ |
+| `xing4.1-preview` | 星辰 4.1 Preview（frontier） | 1024000 | 128000 | ❌ |
 
-图片能力是实测结论（同一张图片逐个试），不是上游目录的声明。
+模型清单是**动态**的：登录后 `provider.models` 会请求
+`GET /api/v1/model-options`，跟随账号上下架。2026-12 的目录返回 3 个 `chat-*`
+预置模型 + 3 个 `category: "frontier"`（`xing4.1-preview` / `qwen4-max` /
+`kimi-k3.1-pro-a`），已经**不再包含** `chat-lite` / `chat-nano`。
+上表是未登录或目录请求失败时的兜底。
+
+图片能力：五个内置模型按实测结论（同一张图片逐个试），不信上游目录；
+只存在于目录里的新模型才参考 `capabilities.input.image`，目录没给就按纯文本处理。
 
 ## 五、工具
 
-`teleagent-web_points`：查积分余额与每日签到状态。**只读**——不消耗积分、不触发领取、
+`magpie-teleagent-web_points`：查积分余额与每日签到状态。**只读**——不消耗积分、不触发领取、
 不发任何模型请求。
 
 ## 六、账号安全（重要）
@@ -100,23 +108,42 @@ magpie plugin login teleagent
 另外这些**不要做**：批量跑 `magpie provider test teleagent`、循环压测、脚本遍历模型、
 发超大填充体、批量注册合成工具名、用真实账号反复试签名变体。
 
-## 七、已知限制
+## 七、登录态续期
 
-- **登录态约 30 天过期，没有 refresh token**。过期后重新登录一次（网页端登录会刷新它）。
+登录态默认约 7 天（JWT 的 `exp`）。插件会在到期前 24 小时调用上游的
+`POST /superCowork/sapi/cowork/auth/token-refresh` 自动续期：
+
+- magpie 以 **oauth** 形式保存账号时，走 `auth.refresh` 钩子（返回新的
+  `access` / `expires`）；
+- 以 **api** 形式保存（或从旧版本迁移过来）时，`loader` 在每次请求前现读、
+  需要时续期，并原子写回本机凭据文件；
+- 只接受「同一账号、过期时间更晚」的新 token；换账号或过期更早的响应直接丢弃；
+- 续期失败（包括终止码 `40112`–`40116`）**不会**丢掉当前仍可用的登录态，
+  真正过期后再登录一次即可。
+
+## 八、已知限制
+
 - 上游改了签名协议会回 `40104 invalid signature`——这是协议变了，不是登录失效。
+- `40108 invalid token` 多半是存错了 token 类型（门户 token 当聊天 token），
+  按提示重新登录一次即可；`40109` 封禁 / `40110` 停用也不是「被登出」，
+  插件会把登录态标成保留（`x-magpie-sign-in: kept`）。
 - 浏览器登录需要 Edge / Chrome / Chromium 和图形界面；容器里请用粘贴登录态。
 
-## 八、自检
+## 九、自检
 
 ```bash
-node test.mjs          # 纯逻辑单测（签名、解析、档位、模型目录）
+node test.mjs          # 纯逻辑单测（签名、解析、档位、模型目录、续期、错误翻译）
 node test.mjs --live   # 再加一次真实聊天，需要 TELEAGENT_TOKEN 环境变量
 ```
 
-## 九、协议笔记
+## 十、协议笔记
 
 `lib/sign.mjs` 顶部有完整的两步 HMAC 推导，`lib/credential.mjs` 顶部有登录态与
-积分接口的实测结论。改协议时先看这两处。
+积分接口的实测结论，`lib/refresh.mjs` 顶部是续期端点与终止码。改协议时先看这三处。
+
+续期端点、错误码分层与「不因积分/封禁把账号标成过期」的处置方式，部分结论来自
+[`goodtome/magpie-teleagent-login`](https://github.com/goodtome/magpie-teleagent-login)
+（MIT），已按本插件的动态模型目录与凭据存储方式重写。
 
 ## 免责声明
 

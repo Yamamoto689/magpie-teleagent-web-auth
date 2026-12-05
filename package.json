@@ -1,6 +1,6 @@
 {
   "name": "magpie-teleagent-web-auth",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "TeleAgent (天翼 AI 星辰超级智能体) models in magpie / OpenCode: sign in with the web console's browser session, no API key, no desktop app",
   "type": "module",
   "main": "./index.mjs",
